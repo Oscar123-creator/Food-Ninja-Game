@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Food Ninja - Balanced Split Layout Edition</title>
+    <style>
+        :root {
+            --bg-blue: #3498db;
+            --arena-bg: #1abc9c;
+            --tile-color: rgba(255, 255, 255, 0.15);
+            --p1-color: #3498db;
+            --p2-color: #e74c3c;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-blue);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Screen Framework */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Start Screen styling */
+        #start-screen {
+            color: white;
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            padding: 25px;
+            border-radius: 15px;
+            max-width: 550px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        h2 {
+            font-size: 1.4rem;
+            margin-bottom: 10px;
+            color: #f1c40f;
+        }
+
+        p {
+            font-size: 1.1rem;
+            line-height: 1.5;
+            margin-bottom: 15px;
+        }
+
+        .mode-selection {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+
+        button {
+            background-color: #2ecc71;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: transform 0.2s, background-color 0.2s;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        button:hover {
+            background-color: #27ae60;
+            transform: scale(1.05);
+        }
+
+        button.blue-btn { background-color: #3498db; }
+        button.blue-btn:hover { background-color: #2980b9; }
+        button.red-btn { background-color: #e74c3c; }
+        button.red-btn:hover { background-color: #c0392b; }
+
+        /* Game Screen Layout */
+        #game-screen {
+            background-color: var(--arena-bg);
+            background-image: 
+                linear-gradient(45deg, var(--tile-color) 25%, transparent 25%), 
+                linear-gradient(-45deg, var(--tile-color) 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, var(--tile-color) 75%), 
+                linear-gradient(-45deg, transparent 75%, var(--tile-color) 75%);
+            background-size: 60px 60px;
+            background-position: 0 0, 0 30px, 30px -30px, -30px 0px;
+            padding: 0;
+            justify-content: flex-start;
+        }
+
+        header {
+            width: 100%;
+            background-color: white;
+            padding: 12px 0; /* Padding left/right handled by layout item flex containment now */
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        /* Symmetric Header Slotting System matching Sub-Arenas */
+        .player-hud {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            padding: 0 30px; /* Safe bounds to prevent edges touching */
+            width: 100%;
+            transition: all 0.4s ease-out;
+        }
+
+        /* Keep instructions centered internally over their respective panels */
+        .instruction-box {
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: #2c3e50;
+            padding: 4px 12px;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 450px;
+            text-align: center;
+        }
+
+        .p1-hud .instruction-box { border: 2px solid var(--p1-color); background: #e8f4f8; }
+        .p2-hud .instruction-box { border: 2px solid var(--p2-color); background: #fce4d6; }
+
+        .energy-container {
+            width: 100%;
+            max-width: 450px;
+            height: 18px;
+            background-color: #ecf0f1;
+            border-radius: 9px;
+            overflow: hidden;
+            border: 1px solid #bdc3c7;
+            position: relative;
+        }
+
+        .energy-bar {
+            height: 100%;
+            width: 100%;
+            background-color: #2ecc71;
+            transition: width 0.1s linear, background-color 0.2s;
+        }
+
+        .energy-label {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 0.75rem;
+            color: #2c3e50;
+        }
+
+        /* Dynamic Split Arenas */
+        #main-arena-wrapper {
+            flex: 1;
+            width: 100%;
+            display: flex;
+            position: relative;
+            overflow: hidden;
+            cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><path d='M2,30 L5,27 L8,29 L7,32 Z' fill='%23555'/><rect x='4' y='24' width='4' height='5' transform='rotate(-45 4 24)' fill='%238B5A2B'/><path d='M8,20 L24,4 C26,2 30,2 30,5 C30,7 28,11 26,13 L10,29 Z' fill='%23e0e0e0' stroke='%23999' stroke-width='1'/></svg>") 0 32, crosshair;
+        }
+
+        .sub-arena {
+            position: relative;
+            height: 100%;
+            flex: 1;
+            overflow: hidden;
+            transition: flex 0.4s ease-out, opacity 0.3s ease-out;
+        }
+
+        #arena-left:not(.collapsed) + #arena-right:not(.collapsed) {
+            border-left: 4px dashed rgba(255, 255, 255, 0.6);
+        }
+
+        /* Class adjustments collapse HUD modules symmetrically alongside arenas */
+        .player-hud.collapsed, .sub-arena.collapsed {
+            flex: 0 !important;
+            opacity: 0 !important;
+            padding: 0 !important;
+            pointer-events: none !important;
+        }
+
+        /* Item layout structures */
+        .food-container {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            will-change: transform;
+            touch-action: none;
+        }
+
+        .food-inner {
+            font-size: 3.8rem;
+            cursor: pointer;
+            display: block;
+        }
+
+        /* --- Slicing Splitting Animation Engine Blocks --- */
+        .sliced-wrapper {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            pointer-events: none;
+        }
+
+        .half {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            font-size: 3.8rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            animation-duration: 0.5s;
+            animation-fill-mode: forwards;
+            animation-timing-function: cubic-bezier(0.1, 0.8, 0.3, 1);
+        }
+
+        .half-left {
+            clip-path: inset(0 50% 0 0);
+            animation-name: flyLeft;
+        }
+
+        .half-right {
+            clip-path: inset(0 0 0 50%);
+            animation-name: flyRight;
+        }
+
+        @keyframes flyLeft {
+            0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+            100% { transform: translate(-45px, 25px) rotate(-60deg); opacity: 0; }
+        }
+
+        @keyframes flyRight {
+            0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+            100% { transform: translate(45px, 25px) rotate(60deg); opacity: 0; }
+        }
+
+        /* End Screens */
+        .end-title {
+            font-size: 4rem;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+        .win-text { color: #2ecc71; text-shadow: 2px 2px 10px rgba(0,0,0,0.3); }
+        .lose-text { color: #e74c3c; text-shadow: 2px 2px 10px rgba(0,0,0,0.3); }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen" class="screen">
+        <h1>Food Ninja</h1>
+        <div class="card">
+            <h2>Objective</h2>
+            <p>Practice food-related vocabulary.</p>
+            <h2>Instructions</h2>
+            <p style="font-size: 0.95rem; text-align: left; background: rgba(0,0,0,0.1); padding: 12px; border-radius: 8px;">
+                <strong>Alone Mode:</strong> Chop the food targets matching the prompts before energy hits zero.<br><br>
+                <strong>Team Mode:</strong> Co-op race! Each player gets all 25 items and their own energy. The first player to finish all 25 of their food items wins the game instantly for the whole team!
+            </p>
+            <div class="mode-selection">
+                <button id="alone-btn" class="blue-btn">Play Alone</button>
+                <button id="team-btn" class="red-btn">Play Team</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-screen" class="screen hidden">
+        <header>
+            <div id="p1-hud" class="player-hud p1-hud">
+                <div id="p1-instruction" class="instruction-box">Cut the...</div>
+                <div class="energy-container">
+                    <div id="p1-energy-bar" class="energy-bar"></div>
+                    <div class="energy-label">Blue Energy</div>
+                </div>
+            </div>
+            
+            <div id="p2-hud" class="player-hud p2-hud hidden">
+                <div id="p2-instruction" class="instruction-box">Cut the...</div>
+                <div class="energy-container">
+                    <div id="p2-energy-bar" class="energy-bar"></div>
+                    <div class="energy-label">Red Energy</div>
+                </div>
+            </div>
+        </header>
+        <div id="main-arena-wrapper">
+            <div id="arena-left" class="sub-arena"></div>
+            <div id="arena-right" class="sub-arena hidden"></div>
+        </div>
+    </div>
+
+    <div id="win-screen" class="screen hidden">
+        <div class="end-title win-text">You Win!</div>
+        <div class="card">
+            <p id="win-message">Amazing work!</p>
+            <button class="restart-btn">Play Again</button>
+        </div>
+    </div>
+
+    <div id="lose-screen" class="screen hidden">
+        <div class="end-title lose-text">Game Over</div>
+        <div class="card">
+            <p id="lose-message">Energy ran out! Keep practicing your food vocabulary!</p>
+            <button class="restart-btn">Try Again</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Game Items Database ---
+        const foodDatabase = [
+            { emoji: '🍇', name: 'grapes' }, { emoji: '🍉', name: 'watermelon' },
+            { emoji: '🍊', name: 'orange' }, { emoji: '🍋', name: 'lemon' },
+            { emoji: '🍌', name: 'banana' }, { emoji: '🍍', name: 'pineapple' },
+            { emoji: '🥭', name: 'mango' }, { emoji: '🍎', name: 'apple' },
+            { emoji: '🍐', name: 'pear' }, { emoji: '🍑', name: 'peach' },
+            { emoji: '🍓', name: 'strawberry' }, { emoji: '🥝', name: 'kiwi' },
+            { emoji: '🍅', name: 'tomato' }, { emoji: '🥥', name: 'coconut' },
+            { emoji: '🥑', name: 'avocado' }, { emoji: '🍆', name: 'eggplant' },
+            { emoji: '🥕', name: 'carrot' }, { emoji: '🥦', name: 'broccoli' },
+            { emoji: '🍞', name: 'bread' }, { emoji: '🧀', name: 'cheese' },
+            { emoji: '🥩', name: 'meat' }, { emoji: '🍗', name: 'poultry' },
+            { emoji: '🥓', name: 'bacon' }, { emoji: '🫑', name: 'bell pepper' },
+            { emoji: '🥔', name: 'potato' }
+        ];
+
+        // --- Web Audio Engine ---
+        let audioCtx = null;
+        function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+        
+        function playKnifeSound() {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(1600, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.12);
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.12);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.12);
+        }
+
+        function playBuzzSound() {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(120, audioCtx.currentTime);
+            osc.frequency.setValueAtTime(100, audioCtx.currentTime + 0.1);
+            gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.25);
+        }
+
+        function playPlayerDownSound() {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+            osc.frequency.linearRampToValueAtTime(60, audioCtx.currentTime + 0.5);
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.5);
+        }
+
+        // --- State Trackers ---
+        let gameMode = 'alone';
+        let isGameActive = false;
+        let animationFrameId = null;
+        let lastTime = 0;
+        let activeItems = [];
+
+        let p1Active = true, p2Active = true;
+        let p1Energy = 100, p2Energy = 100;
+        let p1Targets = [], p2Targets = [];
+        let p1Current = null, p2Current = null;
+
+        // --- DOM Elements ---
+        const startScreen = document.getElementById('start-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const winScreen = document.getElementById('win-screen');
+        const loseScreen = document.getElementById('lose-screen');
+        const winMessage = document.getElementById('win-message');
+        const loseMessage = document.getElementById('lose-message');
+        
+        const arenaLeft = document.getElementById('arena-left');
+        const arenaRight = document.getElementById('arena-right');
+        const p1Hud = document.getElementById('p1-hud');
+        const p2Hud = document.getElementById('p2-hud');
+        const p1Box = document.getElementById('p1-instruction');
+        const p2Box = document.getElementById('p2-instruction');
+        const p1EnergyBar = document.getElementById('p1-energy-bar');
+        const p2EnergyBar = document.getElementById('p2-energy-bar');
+
+        // --- Button Events ---
+        document.getElementById('alone-btn').addEventListener('click', () => { initAudio(); gameMode = 'alone'; startGame(); });
+        document.getElementById('team-btn').addEventListener('click', () => { initAudio(); gameMode = 'team'; startGame(); });
+        document.querySelectorAll('.restart-btn').forEach(btn => btn.addEventListener('click', () => { startGame(); }));
+
+        // --- Game Setup Engine ---
+        function startGame() {
+            startScreen.classList.add('hidden');
+            winScreen.classList.add('hidden');
+            loseScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+
+            p1Energy = 100;
+            p2Energy = 100;
+            p1Active = true;
+            p2Active = true;
+            activeItems = [];
+            
+            arenaLeft.innerHTML = '';
+            arenaRight.innerHTML = '';
+            
+            arenaLeft.classList.remove('collapsed');
+            arenaRight.classList.remove('collapsed');
+            p1Hud.classList.remove('collapsed');
+            p2Hud.classList.remove('collapsed');
+            
+            p1Hud.style.opacity = "1";
+            p2Hud.style.opacity = "1";
+
+            isGameActive = true;
+            lastTime = performance.now();
+
+            if (gameMode === 'alone') {
+                arenaRight.classList.add('hidden');
+                p2Hud.classList.add('hidden');
+                p1Hud.querySelector('.energy-label').innerText = "Energy";
+                p2Active = false;
+                
+                p1Targets = [...foodDatabase].sort(() => Math.random() - 0.5);
+                foodDatabase.forEach(item => createFoodElement(item, arenaLeft, 1));
+                setNextTarget(1);
+            } else {
+                arenaRight.classList.remove('hidden');
+                p2Hud.classList.remove('hidden');
+                p1Hud.querySelector('.energy-label').innerText = "Blue Energy";
+                p2Hud.querySelector('.energy-label').innerText = "Red Energy";
+
+                p1Targets = [...foodDatabase].sort(() => Math.random() - 0.5);
+                p2Targets = [...foodDatabase].sort(() => Math.random() - 0.5);
+
+                foodDatabase.forEach(item => createFoodElement(item, arenaLeft, 1));
+                foodDatabase.forEach(item => createFoodElement(item, arenaRight, 2));
+
+                setNextTarget(1);
+                setNextTarget(2);
+            }
+
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function createFoodElement(item, parentArena, playerNum) {
+            const container = document.createElement('div');
+            container.className = 'food-container';
+            
+            const inner = document.createElement('div');
+            inner.className = 'food-inner';
+            inner.innerText = item.emoji;
+
+            container.appendChild(inner);
+
+            const vx = (Math.random() - 0.5) * 3.0;
+            const vy = (Math.random() - 0.5) * 3.0;
+
+            const itemObj = {
+                element: container,
+                innerElement: inner,
+                emoji: item.emoji,
+                name: item.name,
+                parent: parentArena,
+                player: playerNum,
+                x: 0, y: 0, vx: vx, vy: vy,
+                width: 80, height: 80
+            };
+
+            parentArena.appendChild(container);
+            
+            itemObj.x = Math.random() * (parentArena.clientWidth - itemObj.width);
+            itemObj.y = Math.random() * (parentArena.clientHeight - itemObj.height);
+            
+            activeItems.push(itemObj);
+            updateElementPosition(itemObj);
+
+            inner.addEventListener('mousedown', (e) => handleCut(itemObj, e));
+            inner.addEventListener('touchstart', (e) => { e.preventDefault(); handleCut(itemObj, e); });
+        }
+
+        function setNextTarget(playerNum) {
+            if (playerNum === 1) {
+                if (p1Targets.length === 0) {
+                    p1Current = null;
+                    p1Box.innerText = "🔵 Blue Clear!";
+                    checkWinCondition(1);
+                } else {
+                    p1Current = p1Targets.pop();
+                    p1Box.innerText = (gameMode === 'team') ? `🔵 Cut the ${p1Current.name}` : `Cut the ${p1Current.name}`;
+                }
+            } else {
+                if (p2Targets.length === 0) {
+                    p2Current = null;
+                    p2Box.innerText = "🔴 Red Clear!";
+                    checkWinCondition(2);
+                } else {
+                    p2Current = p2Targets.pop();
+                    p2Box.innerText = `🔴 Cut the ${p2Current.name}`;
+                }
+            }
+        }
+
+        function handleCut(itemObj, event) {
+            if (!isGameActive) return;
+            
+            if (itemObj.player === 1 && !p1Active) return;
+            if (itemObj.player === 2 && !p2Active) return;
+
+            const targetToCheck = (itemObj.player === 1) ? p1Current : p2Current;
+
+            if (targetToCheck && itemObj.name === targetToCheck.name) {
+                playKnifeSound();
+                triggerSplittingVisual(itemObj);
+
+                activeItems = activeItems.filter(i => i !== itemObj);
+                itemObj.element.remove();
+
+                if (itemObj.player === 1) {
+                    p1Energy = Math.min(100, p1Energy + 15);
+                } else {
+                    p2Energy = Math.min(100, p2Energy + 15);
+                }
+                
+                setNextTarget(itemObj.player);
+            } else {
+                playBuzzSound();
+                itemObj.element.style.transform += ' scale(1.2) rotate(15deg)';
+                setTimeout(() => { updateElementPosition(itemObj); }, 120);
+            }
+        }
+
+        function triggerSplittingVisual(itemObj) {
+            const sliceWrapper = document.createElement('div');
+            sliceWrapper.className = 'sliced-wrapper';
+            sliceWrapper.style.left = `${itemObj.x}px`;
+            sliceWrapper.style.top = `${itemObj.y}px`;
+
+            const leftHalf = document.createElement('div');
+            leftHalf.className = 'half half-left';
+            leftHalf.innerText = itemObj.emoji;
+
+            const rightHalf = document.createElement('div');
+            rightHalf.className = 'half half-right';
+            rightHalf.innerText = itemObj.emoji;
+
+            sliceWrapper.appendChild(leftHalf);
+            sliceWrapper.appendChild(rightHalf);
+            itemObj.parent.appendChild(sliceWrapper);
+
+            setTimeout(() => { sliceWrapper.remove(); }, 500);
+        }
+
+        function checkWinCondition(finishingPlayer) {
+            if (gameMode === 'alone' && !p1Current) {
+                endGame('win', 1);
+            } else if (gameMode === 'team') {
+                if (finishingPlayer === 1 && !p1Current) {
+                    endGame('win', 1);
+                } else if (finishingPlayer === 2 && !p2Current) {
+                    endGame('win', 2);
+                }
+            }
+        }
+
+        // --- Master Simulation Loop ---
+        function gameLoop(time) {
+            if (!isGameActive) return;
+
+            const dt = (time - lastTime) / 16.666;
+            lastTime = time;
+
+            if (p1Active) p1Energy -= 0.06 * dt;
+            if (p2Active) p2Energy -= 0.06 * dt;
+
+            updateEnergyUI();
+
+            if (p1Active && p1Energy <= 0) {
+                p1Active = false;
+                p1Energy = 0;
+                playPlayerDownSound();
+                arenaLeft.classList.add('collapsed');
+                p1Hud.classList.add('collapsed');
+                p1Box.innerText = "❌ Out of Energy!";
+                cleanArenaFromPlayer(1);
+            }
+
+            if (gameMode === 'team' && p2Active && p2Energy <= 0) {
+                p2Active = false;
+                p2Energy = 0;
+                playPlayerDownSound();
+                arenaRight.classList.add('collapsed');
+                p2Hud.classList.add('collapsed');
+                p2Box.innerText = "❌ Out of Energy!";
+                cleanArenaFromPlayer(2);
+            }
+
+            if (!p1Active && !p2Active) {
+                endGame('lose');
+                return;
+            }
+
+            activeItems.forEach(item => {
+                if (item.player === 1 && !p1Active) return;
+                if (item.player === 2 && !p2Active) return;
+
+                const arenaW = item.parent.clientWidth;
+                const arenaH = item.parent.clientHeight;
+
+                item.x += item.vx * dt;
+                item.y += item.vy * dt;
+
+                if (item.x <= 0) { item.x = 0; item.vx *= -1; }
+                else if (item.x >= arenaW - item.width) { item.x = arenaW - item.width; item.vx *= -1; }
+
+                if (item.y <= 0) { item.y = 0; item.vy *= -1; }
+                else if (item.y >= arenaH - item.height) { item.y = arenaH - item.height; item.vy *= -1; }
+
+                updateElementPosition(item);
+            });
+
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function cleanArenaFromPlayer(playerNum) {
+            activeItems = activeItems.filter(item => {
+                if (item.player === playerNum) {
+                    item.element.remove();
+                    return false;
+                }
+                return true;
+            });
+        }
+
+        function updateElementPosition(item) {
+            item.element.style.transform = `translate3d(${item.x}px, ${item.y}px, 0px)`;
+        }
+
+        function updateEnergyUI() {
+            const p1Pct = Math.max(0, p1Energy);
+            p1EnergyBar.style.width = `${p1Pct}%`;
+            setBarColor(p1EnergyBar, p1Pct);
+
+            if (gameMode === 'team') {
+                const p2Pct = Math.max(0, p2Energy);
+                p2EnergyBar.style.width = `${p2Pct}%`;
+                setBarColor(p2EnergyBar, p2Pct);
+            }
+        }
+
+        function setBarColor(barElement, percentage) {
+            if (percentage > 50) barElement.style.backgroundColor = '#2ecc71';
+            else if (percentage > 20) barElement.style.backgroundColor = '#f39c12';
+            else barElement.style.backgroundColor = '#e74c3c';
+        }
+
+        function endGame(status, winnerNum) {
+            isGameActive = false;
+            cancelAnimationFrame(animationFrameId);
+            gameScreen.classList.add('hidden');
+
+            if (status === 'win') {
+                if (gameMode === 'team') {
+                    const teamColor = (winnerNum === 1) ? "Blue Ninja" : "Red Ninja";
+                    winMessage.innerText = `Victory! The ${teamColor} cleared all 25 vocabulary items first and won the match for the team!`;
+                } else {
+                    winMessage.innerText = "Amazing! You successfully chopped all your target food items!";
+                }
+                winScreen.classList.remove('hidden');
+            } else {
+                loseMessage.innerText = (gameMode === 'team')
+                    ? "Both players lost all their energy! Better coordination next time."
+                    : "Your energy ran out! Keep practicing your vocabulary words!";
+                loseScreen.classList.remove('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
